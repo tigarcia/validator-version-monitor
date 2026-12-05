@@ -10,4 +10,5 @@ export type Validator = {
   autonomousSystemNumber: number | null;
   dataCenterKey: string | null;
   softwareClient: string | null;
+  featureSet: number | null; // from the network's gossip file, matched on identityPubkey
 };

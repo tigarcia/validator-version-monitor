@@ -388,6 +388,37 @@ describe("loadEnrichedValidators", () => {
   });
 });
 
+describe("loadEnrichedValidators feature sets", () => {
+  it("joins featureSet from the network's gossip file on identityPubkey", async () => {
+    mockReadFile.mockImplementation((file: string) =>
+      Promise.resolve(
+        JSON.stringify(
+          file.endsWith("devnet-gossip.json")
+            ? [
+                { identityPubkey: "id1", version: "2.3.6", featureSet: 1591744305 },
+                { identityPubkey: "x1", featureSet: 42 },
+              ]
+            : [rawValidator, { ...rawValidator, voteAccountPubkey: "vote2", identityPubkey: "id2" }]
+        )
+      )
+    );
+
+    const result = await loadEnrichedValidators("devnet");
+    expect(result.map((v) => v.featureSet)).toEqual([1591744305, null]);
+    expect(mockReadFile).toHaveBeenCalledWith(expect.stringContaining("devnet-gossip.json"), "utf-8");
+  });
+
+  it("sets featureSet to null when the gossip file is missing", async () => {
+    mockReadFile.mockImplementation((file: string) =>
+      file.includes("gossip")
+        ? Promise.reject(new Error("ENOENT"))
+        : Promise.resolve(JSON.stringify([rawValidator]))
+    );
+    const result = await loadEnrichedValidators("devnet");
+    expect(result[0].featureSet).toBeNull();
+  });
+});
+
 describe("loadUnstakedVersionCounts", () => {
   it("counts versions of gossip nodes not in the validator set", async () => {
     mockReadFile.mockResolvedValue(

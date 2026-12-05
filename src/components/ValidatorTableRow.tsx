@@ -11,6 +11,7 @@ interface ValidatorTableRowProps {
   onCopySuccess: (message: string) => void;
   onCopyError: (message: string) => void;
   showInfrastructure: boolean;
+  hasInfrastructure: boolean;
 }
 
 export default function ValidatorTableRow({
@@ -18,7 +19,8 @@ export default function ValidatorTableRow({
   totalStake,
   onCopySuccess,
   onCopyError,
-  showInfrastructure
+  showInfrastructure,
+  hasInfrastructure
 }: ValidatorTableRowProps) {
 
   const handleCopy = async (text: string, label: string) => {
@@ -66,12 +68,15 @@ export default function ValidatorTableRow({
       <td className="px-3 py-1 text-gray-900">{validator.version}</td>
       <td className="px-3 py-1 text-center text-gray-900">{validator.sfdpState || "N/A"}</td>
       <td className="px-3 py-1 text-center hidden lg:table-cell text-gray-900">{validator.delinquent ? "🚫" : "✅"}</td>
-      {showInfrastructure && (
+      {showInfrastructure && hasInfrastructure && (
         <>
           <td className="px-3 py-1 text-gray-900">{validator.softwareClient || "Unknown"}</td>
           <td className="px-3 py-1 text-gray-900">{getAsnDisplay(validator.autonomousSystemNumber)}</td>
           <td className="px-3 py-1 text-gray-900">{validator.dataCenterKey || "Unknown"}</td>
         </>
+      )}
+      {showInfrastructure && (
+        <td className="px-3 py-1 font-mono text-gray-900">{validator.featureSet ?? "Unknown"}</td>
       )}
     </tr>
   );

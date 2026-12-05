@@ -38,6 +38,7 @@ export default function ValidatorTable({
   const [selectedClients, setSelectedClients] = useState<Set<string>>(new Set());
   const [selectedAsns, setSelectedAsns] = useState<Set<string>>(new Set());
   const [selectedDataCenters, setSelectedDataCenters] = useState<Set<string>>(new Set());
+  const [selectedFeatureSets, setSelectedFeatureSets] = useState<Set<string>>(new Set());
   const [copyNotification, setCopyNotification] = useState<{
     message: string;
     isVisible: boolean;
@@ -72,6 +73,7 @@ export default function ValidatorTable({
     const asns = searchParams.get('asns');
     const datacenters = searchParams.get('datacenters');
     const unstaked = searchParams.get('unstaked');
+    const featureSets = searchParams.get('featuresets');
 
     if (versions) {
       setSelectedVersions(new Set(versions.split(',')));
@@ -96,6 +98,10 @@ export default function ValidatorTable({
       setSelectedDataCenters(new Set(decodeURIComponent(datacenters).split(',')));
       setShowInfrastructureFilter(true);
     }
+    if (featureSets) {
+      setSelectedFeatureSets(new Set(featureSets.split(',')));
+      setShowInfrastructureFilter(true);
+    }
     if (unstaked === '1') {
       setShowUnstaked(true);
       setShowVersionFilter(true);
@@ -113,6 +119,7 @@ export default function ValidatorTable({
         selectedClients,
         selectedAsns,
         selectedDataCenters,
+        selectedFeatureSets,
         showUnstaked,
       },
       network
@@ -121,7 +128,7 @@ export default function ValidatorTable({
 
     // Update URL without causing a page reload
     window.history.replaceState({}, '', newUrl);
-  }, [selectedVersions, sfdpFilter, sortCfg, selectedClients, selectedAsns, selectedDataCenters, showUnstaked, network]);
+  }, [selectedVersions, sfdpFilter, sortCfg, selectedClients, selectedAsns, selectedDataCenters, selectedFeatureSets, showUnstaked, network]);
 
   // Get unique versions with their stake percentages, including groups
   const versionStats = useMemo(() => {
@@ -251,9 +258,14 @@ export default function ValidatorTable({
         selectedDataCenters.has(v.dataCenterKey || "Unknown")
       );
     }
+    if (selectedFeatureSets.size > 0) {
+      filteredValidators = filteredValidators.filter((v) =>
+        selectedFeatureSets.has(v.featureSet?.toString() ?? "Unknown")
+      );
+    }
 
     return filteredValidators;
-  }, [validators, selectedVersions, sfdpFilter, selectedClients, selectedAsns, selectedDataCenters]);
+  }, [validators, selectedVersions, sfdpFilter, selectedClients, selectedAsns, selectedDataCenters, selectedFeatureSets]);
 
   const sorted = useMemo(() => {
     const list = [...filtered];
@@ -290,6 +302,8 @@ export default function ValidatorTable({
     const clientMap = new Map<string, number>();
     const asnMap = new Map<string, number>();
     const dataCenterMap = new Map<string, number>();
+    const featureSetMap = new Map<string, number>();
+    const featureSetVersions = new Map<string, Map<string, number>>(); // featureSet -> version -> stake
     const totalStake = validators.reduce((sum, v) => sum + Number(v.activatedStake || 0), 0);
 
     validators.forEach((v) => {
@@ -306,7 +320,25 @@ export default function ValidatorTable({
       // Data center stats
       const dataCenter = v.dataCenterKey || "Unknown";
       dataCenterMap.set(dataCenter, (dataCenterMap.get(dataCenter) || 0) + stake);
+
+      // Feature set stats, plus which versions run each feature set
+      const featureSet = v.featureSet?.toString() ?? "Unknown";
+      featureSetMap.set(featureSet, (featureSetMap.get(featureSet) || 0) + stake);
+      if (!featureSetVersions.has(featureSet)) featureSetVersions.set(featureSet, new Map());
+      const versions = featureSetVersions.get(featureSet)!;
+      const version = v.version || "unknown";
+      versions.set(version, (versions.get(version) || 0) + stake);
     });
+
+    // e.g. "4.4.2, 4.4.1 +2": the feature set's versions, highest stake first
+    const describeVersions = (featureSet: string) => {
+      if (featureSet === "Unknown") return "not in gossip";
+      const versions = Array.from(featureSetVersions.get(featureSet)?.entries() ?? [])
+        .sort((a, b) => b[1] - a[1])
+        .map(([version]) => version);
+      const shown = versions.slice(0, 2).join(", ");
+      return versions.length > 2 ? `${shown} +${versions.length - 2}` : shown;
+    };
 
     const toStatsArray = (map: Map<string, number>) =>
       Array.from(map.entries())
@@ -321,6 +353,10 @@ export default function ValidatorTable({
       clients: toStatsArray(clientMap),
       asns: toStatsArray(asnMap),
       dataCenters: toStatsArray(dataCenterMap),
+      featureSets: toStatsArray(featureSetMap).map((item) => ({
+        ...item,
+        detail: describeVersions(item.key),
+      })),
     };
   }, [validators]);
 
@@ -404,6 +440,18 @@ export default function ValidatorTable({
     });
   };
 
+  const toggleFeatureSet = (featureSet: string) => {
+    setSelectedFeatureSets((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(featureSet)) {
+        newSet.delete(featureSet);
+      } else {
+        newSet.add(featureSet);
+      }
+      return newSet;
+    });
+  };
+
   const toggleUnstaked = () => {
     setShowUnstaked((prev) => {
       const next = !prev;
@@ -432,11 +480,12 @@ export default function ValidatorTable({
         selectedClients,
         selectedAsns,
         selectedDataCenters,
+        selectedFeatureSets,
         sfdpFilter,
         showUnstaked,
         getAsnLabel: (asn) => (asn === "Unknown" ? "Unknown" : getAsnDisplay(Number(asn))),
       }),
-    [versionStats.groups, selectedVersions, selectedClients, selectedAsns, selectedDataCenters, sfdpFilter, showUnstaked]
+    [versionStats.groups, selectedVersions, selectedClients, selectedAsns, selectedDataCenters, selectedFeatureSets, sfdpFilter, showUnstaked]
   );
 
   const handleRemoveChip = (chip: ActiveFilterChip) => {
@@ -452,6 +501,9 @@ export default function ValidatorTable({
         break;
       case "dataCenter":
         toggleDataCenter(chip.key);
+        break;
+      case "featureSet":
+        toggleFeatureSet(chip.key);
         break;
       case "sfdp":
         setSfdpFilter("all");
@@ -470,6 +522,7 @@ export default function ValidatorTable({
     setSelectedClients(new Set());
     setSelectedAsns(new Set());
     setSelectedDataCenters(new Set());
+    setSelectedFeatureSets(new Set());
     setShowInfrastructureFilter(false);
     // Clear URL parameters
     const base = network !== "mainnet" ? `?network=${network}` : window.location.pathname;
@@ -518,10 +571,15 @@ export default function ValidatorTable({
 
     // Define infrastructure columns
     const infraColumns = [
-      { header: "Software Client", getValue: (v: Validator) => escapeCsvValue(v.softwareClient || "Unknown") },
-      { header: "ASN Provider", getValue: (v: Validator) => escapeCsvValue(getAsnProviderName(v.autonomousSystemNumber)) },
-      { header: "ASN Number", getValue: (v: Validator) => escapeCsvValue(v.autonomousSystemNumber?.toString() || "Unknown") },
-      { header: "Data Center", getValue: (v: Validator) => escapeCsvValue(v.dataCenterKey || "Unknown") }
+      ...(hasInfrastructure
+        ? [
+            { header: "Software Client", getValue: (v: Validator) => escapeCsvValue(v.softwareClient || "Unknown") },
+            { header: "ASN Provider", getValue: (v: Validator) => escapeCsvValue(getAsnProviderName(v.autonomousSystemNumber)) },
+            { header: "ASN Number", getValue: (v: Validator) => escapeCsvValue(v.autonomousSystemNumber?.toString() || "Unknown") },
+            { header: "Data Center", getValue: (v: Validator) => escapeCsvValue(v.dataCenterKey || "Unknown") },
+          ]
+        : []),
+      { header: "Feature Set", getValue: (v: Validator) => escapeCsvValue(v.featureSet?.toString() ?? "Unknown") },
     ];
 
     // Combine columns based on visibility
@@ -575,25 +633,21 @@ export default function ValidatorTable({
           >
             Unstaked Nodes {showUnstaked ? '✓' : ''}
           </button>
-          {hasInfrastructure && (
-            <>
-              <button
-                onClick={() => setShowInfrastructure(!showInfrastructure)}
-                className="px-3 py-1 text-xs bg-gray-200 hover:bg-gray-300 text-gray-900 rounded transition-colors"
-              >
-                Infrastructure Columns {showInfrastructure ? '✓' : ''}
-              </button>
-              <button
-                onClick={() => setShowInfrastructureFilter(!showInfrastructureFilter)}
-                className="px-3 py-1 text-xs bg-gray-200 hover:bg-gray-300 text-gray-900 rounded transition-colors flex items-center gap-1"
-              >
-                <span>Infrastructure Filters</span>
-                <span className={`transition-transform duration-200 ${showInfrastructureFilter ? 'rotate-180' : ''}`}>
-                  ▼
-                </span>
-              </button>
-            </>
-          )}
+          <button
+            onClick={() => setShowInfrastructure(!showInfrastructure)}
+            className="px-3 py-1 text-xs bg-gray-200 hover:bg-gray-300 text-gray-900 rounded transition-colors"
+          >
+            Infrastructure Columns {showInfrastructure ? '✓' : ''}
+          </button>
+          <button
+            onClick={() => setShowInfrastructureFilter(!showInfrastructureFilter)}
+            className="px-3 py-1 text-xs bg-gray-200 hover:bg-gray-300 text-gray-900 rounded transition-colors flex items-center gap-1"
+          >
+            <span>Infrastructure Filters</span>
+            <span className={`transition-transform duration-200 ${showInfrastructureFilter ? 'rotate-180' : ''}`}>
+              ▼
+            </span>
+          </button>
         </div>
         {hasSfdp && (
           <label className="flex items-center gap-2 text-sm text-gray-900">
@@ -663,6 +717,9 @@ export default function ValidatorTable({
         dataCenterStats={infrastructureStats.dataCenters}
         selectedDataCenters={selectedDataCenters}
         onToggleDataCenter={toggleDataCenter}
+        featureSetStats={infrastructureStats.featureSets}
+        selectedFeatureSets={selectedFeatureSets}
+        onToggleFeatureSet={toggleFeatureSet}
         hasSfdp={hasSfdp}
         sfdpStates={sfdpStates}
         sfdpFilter={sfdpFilter}
@@ -769,71 +826,100 @@ export default function ValidatorTable({
         </div>
       )}
 
-      {showInfrastructureFilter && hasInfrastructure && (
+      {showInfrastructureFilter && (
         <div className="hidden md:block bg-gray-50 border rounded-lg p-4 mb-4 transition-all duration-200">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Software Client Section */}
-            <div>
-              <h3 className="font-semibold text-sm mb-2 text-gray-900">Software Client</h3>
-              <div className="flex flex-col gap-1">
-                {infrastructureStats.clients.map((item) => (
-                  <label
-                    key={item.key}
-                    className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:bg-gray-100 py-1 px-2 rounded"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedClients.has(item.key)}
-                      onChange={() => toggleClient(item.key)}
-                      className="rounded"
-                    />
-                    <span className="flex-1">{item.key}</span>
-                    <span className="text-gray-500">{item.stakePercentage}%</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+          <div className={`grid grid-cols-1 gap-4 ${hasInfrastructure ? "md:grid-cols-4" : ""}`}>
+            {hasInfrastructure && (
+              <>
+                {/* Software Client Section */}
+                <div>
+                  <h3 className="font-semibold text-sm mb-2 text-gray-900">Software Client</h3>
+                  <div className="flex flex-col gap-1">
+                    {infrastructureStats.clients.map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:bg-gray-100 py-1 px-2 rounded"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedClients.has(item.key)}
+                          onChange={() => toggleClient(item.key)}
+                          className="rounded"
+                        />
+                        <span className="flex-1">{item.key}</span>
+                        <span className="text-gray-500">{item.stakePercentage}%</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
 
-            {/* ASN Section */}
+                {/* ASN Section */}
+                <div>
+                  <h3 className="font-semibold text-sm mb-2 text-gray-900">ASN</h3>
+                  <div className="flex flex-col gap-1">
+                    {infrastructureStats.asns.map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:bg-gray-100 py-1 px-2 rounded"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedAsns.has(item.key)}
+                          onChange={() => toggleAsn(item.key)}
+                          className="rounded"
+                        />
+                        <span className="flex-1">
+                          {item.key === "Unknown" ? "Unknown" : getAsnDisplay(Number(item.key))}
+                        </span>
+                        <span className="text-gray-500">{item.stakePercentage}%</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Data Center Section */}
+                <div>
+                  <h3 className="font-semibold text-sm mb-2 text-gray-900">Data Center</h3>
+                  <div className="flex flex-col gap-1 max-h-96 overflow-y-auto">
+                    {infrastructureStats.dataCenters.map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:bg-gray-100 py-1 px-2 rounded"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedDataCenters.has(item.key)}
+                          onChange={() => toggleDataCenter(item.key)}
+                          className="rounded"
+                        />
+                        <span className="flex-1 truncate" title={item.key}>{item.key}</span>
+                        <span className="text-gray-500">{item.stakePercentage}%</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Feature Set Section (from gossip; available on every network) */}
             <div>
-              <h3 className="font-semibold text-sm mb-2 text-gray-900">ASN</h3>
+              <h3 className="font-semibold text-sm mb-2 text-gray-900">Feature Set</h3>
               <div className="flex flex-col gap-1">
-                {infrastructureStats.asns.map((item) => (
+                {infrastructureStats.featureSets.map((item) => (
                   <label
                     key={item.key}
                     className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:bg-gray-100 py-1 px-2 rounded"
                   >
                     <input
                       type="checkbox"
-                      checked={selectedAsns.has(item.key)}
-                      onChange={() => toggleAsn(item.key)}
+                      checked={selectedFeatureSets.has(item.key)}
+                      onChange={() => toggleFeatureSet(item.key)}
                       className="rounded"
                     />
-                    <span className="flex-1">
-                      {item.key === "Unknown" ? "Unknown" : getAsnDisplay(Number(item.key))}
+                    <span className="flex-1 min-w-0">
+                      <span className="font-mono">{item.key}</span>
+                      <span className="block text-gray-500 truncate" title={item.detail}>{item.detail}</span>
                     </span>
-                    <span className="text-gray-500">{item.stakePercentage}%</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Data Center Section */}
-            <div>
-              <h3 className="font-semibold text-sm mb-2 text-gray-900">Data Center</h3>
-              <div className="flex flex-col gap-1 max-h-96 overflow-y-auto">
-                {infrastructureStats.dataCenters.map((item) => (
-                  <label
-                    key={item.key}
-                    className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:bg-gray-100 py-1 px-2 rounded"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedDataCenters.has(item.key)}
-                      onChange={() => toggleDataCenter(item.key)}
-                      className="rounded"
-                    />
-                    <span className="flex-1 truncate" title={item.key}>{item.key}</span>
                     <span className="text-gray-500">{item.stakePercentage}%</span>
                   </label>
                 ))}
@@ -853,6 +939,7 @@ export default function ValidatorTable({
                 sortCfg={sortCfg}
                 onSort={toggleSort}
                 showInfrastructure={showInfrastructure}
+                hasInfrastructure={hasInfrastructure}
               />
               <tbody>
                 {sorted.map((v) => (
@@ -863,6 +950,7 @@ export default function ValidatorTable({
                     onCopySuccess={handleCopySuccess}
                     onCopyError={handleCopyError}
                     showInfrastructure={showInfrastructure}
+                    hasInfrastructure={hasInfrastructure}
                   />
                 ))}
               </tbody>

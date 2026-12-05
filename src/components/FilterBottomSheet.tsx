@@ -30,6 +30,9 @@ interface FilterBottomSheetProps {
   dataCenterStats: StatItem[];
   selectedDataCenters: Set<string>;
   onToggleDataCenter: (dataCenter: string) => void;
+  featureSetStats: StatItem[];
+  selectedFeatureSets: Set<string>;
+  onToggleFeatureSet: (featureSet: string) => void;
 
   hasSfdp: boolean;
   sfdpStates: string[];
@@ -69,6 +72,9 @@ export default function FilterBottomSheet({
   dataCenterStats,
   selectedDataCenters,
   onToggleDataCenter,
+  featureSetStats,
+  selectedFeatureSets,
+  onToggleFeatureSet,
   hasSfdp,
   sfdpStates,
   sfdpFilter,
@@ -244,6 +250,25 @@ export default function FilterBottomSheet({
                   </section>
                 </>
               )}
+
+              <section>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">Feature set</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {featureSetStats.map((item) => (
+                    <button
+                      key={item.key}
+                      onClick={() => onToggleFeatureSet(item.key)}
+                      title={item.detail}
+                      className={`px-2.5 py-1 rounded-full border text-[11px] font-mono ${chipClass(
+                        selectedFeatureSets.has(item.key)
+                      )}`}
+                    >
+                      {item.key}
+                      {item.detail ? ` (${item.detail})` : ""} · {item.stakePercentage}%
+                    </button>
+                  ))}
+                </div>
+              </section>
 
               {hasSfdp && (
                 <section>

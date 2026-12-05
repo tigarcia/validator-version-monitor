@@ -5,9 +5,10 @@ interface ValidatorTableHeaderProps {
   sortCfg: { key: keyof Validator; dir: "asc" | "desc" };
   onSort: (key: keyof Validator) => void;
   showInfrastructure: boolean;
+  hasInfrastructure: boolean;
 }
 
-export default function ValidatorTableHeader({ sortCfg, onSort, showInfrastructure }: ValidatorTableHeaderProps) {
+export default function ValidatorTableHeader({ sortCfg, onSort, showInfrastructure, hasInfrastructure }: ValidatorTableHeaderProps) {
   const columns = [
     { key: "name", label: "Name" },
     { key: "identityPubkey", label: "Identity" },
@@ -18,10 +19,17 @@ export default function ValidatorTableHeader({ sortCfg, onSort, showInfrastructu
     { key: "delinquent", label: "Is Active?" },
   ];
 
+  // validators.app columns only exist on networks it covers; feature set comes
+  // from gossip and is available on every network.
   const infrastructureColumns = [
-    { key: "softwareClient", label: "Software Client" },
-    { key: "autonomousSystemNumber", label: "ASN" },
-    { key: "dataCenterKey", label: "Data Center" },
+    ...(hasInfrastructure
+      ? [
+          { key: "softwareClient", label: "Software Client" },
+          { key: "autonomousSystemNumber", label: "ASN" },
+          { key: "dataCenterKey", label: "Data Center" },
+        ]
+      : []),
+    { key: "featureSet", label: "Feature Set" },
   ];
 
   const allColumns = showInfrastructure ? [...columns, ...infrastructureColumns] : columns;

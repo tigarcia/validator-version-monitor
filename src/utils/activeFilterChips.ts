@@ -1,5 +1,5 @@
 export interface ActiveFilterChip {
-  type: "versionGroup" | "client" | "asn" | "dataCenter" | "sfdp" | "unstaked";
+  type: "versionGroup" | "client" | "asn" | "dataCenter" | "featureSet" | "sfdp" | "unstaked";
   key: string;
   label: string;
 }
@@ -10,6 +10,7 @@ export function deriveActiveFilterChips(params: {
   selectedClients: Set<string>;
   selectedAsns: Set<string>;
   selectedDataCenters: Set<string>;
+  selectedFeatureSets?: Set<string>;
   sfdpFilter: string;
   showUnstaked: boolean;
   getAsnLabel: (asn: string) => string;
@@ -33,6 +34,10 @@ export function deriveActiveFilterChips(params: {
 
   params.selectedDataCenters.forEach((dc) => {
     chips.push({ type: "dataCenter", key: dc, label: dc });
+  });
+
+  params.selectedFeatureSets?.forEach((fs) => {
+    chips.push({ type: "featureSet", key: fs, label: `Feature set ${fs}` });
   });
 
   if (params.sfdpFilter !== "all") {

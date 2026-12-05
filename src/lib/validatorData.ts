@@ -55,6 +55,7 @@ interface ValidatorsAppValidator {
 interface GossipNode {
   identityPubkey: string;
   version?: string;
+  featureSet?: number | null;
 }
 
 async function readDataFile<T>(fileName: string): Promise<T | null> {
@@ -150,6 +151,19 @@ async function loadMainnetIdentityToVote(
   return mainnetIdentityToVote;
 }
 
+async function loadGossipFeatureSets(
+  config: NetworkConfig
+): Promise<Map<string, number>> {
+  const featureSets = new Map<string, number>();
+  const gossipNodes = await readDataFile<GossipNode[]>(config.gossipFile);
+  gossipNodes?.forEach((node) => {
+    if (typeof node.featureSet === "number") {
+      featureSets.set(node.identityPubkey, node.featureSet);
+    }
+  });
+  return featureSets;
+}
+
 async function fetchInfraMap(config: NetworkConfig): Promise<
   Map<
     string,
@@ -206,12 +220,13 @@ export async function loadEnrichedValidators(
     config.nameSource === "stakewiz-direct" ||
     config.nameSource === "sfdp-mainnet-bridge";
 
-  const [stakewizMap, sfdpMap, mainnetIdentityToVote, infraMap] =
+  const [stakewizMap, sfdpMap, mainnetIdentityToVote, infraMap, featureSets] =
     await Promise.all([
       fetchStakewizMap(needsStakewiz),
       fetchSfdpMap(config),
       loadMainnetIdentityToVote(config),
       fetchInfraMap(config),
+      loadGossipFeatureSets(config),
     ]);
 
   return validators.map((v) => {
@@ -248,6 +263,7 @@ export async function loadEnrichedValidators(
       autonomousSystemNumber: infraInfo?.autonomousSystemNumber ?? null,
       dataCenterKey: infraInfo?.dataCenterKey ?? null,
       softwareClient: infraInfo?.softwareClient ?? null,
+      featureSet: featureSets.get(v.identityPubkey) ?? null,
     };
   });
 }

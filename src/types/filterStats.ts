@@ -18,4 +18,5 @@ export interface StatItem {
   key: string;
   stakePercentage: string;
   stake: number;
+  detail?: string;
 }

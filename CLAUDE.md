@@ -40,6 +40,7 @@ npm test
    - **mainnet** (`nameSource: "stakewiz-direct"`): Stakewiz name looked up directly by the validator's own vote account, + SFDP (participation) + validators.app (infrastructure)
    - **testnet** (`nameSource: "sfdp-mainnet-bridge"`): names are resolved via `resolveBridgedName` in `validatorData.ts`, which chains testnet `identityPubkey` → SFDP record (matched on `testnetPubkey`) → that record's `mainnetBetaPubkey` → mainnet's own `data/validators.json` (matched on `identityPubkey`) → mainnet `voteAccountPubkey` → Stakewiz name. Falls back to `"private validator"` if the chain resolves to a real mainnet validator with no Stakewiz name, or `"unknown"` if the chain doesn't resolve at all. Also has SFDP (participation) + validators.app (infrastructure).
    - **devnet** (`nameSource: "none"`): raw data only - no external enrichment, names default to "unknown"
+   - **All networks**: `featureSet` is joined from the network's own gossip file (`data/*gossip.json`) by `identityPubkey`; `null` when the validator isn't in gossip.
 
 ### Component Structure
 
@@ -67,6 +68,7 @@ npm test
   autonomousSystemNumber: number | null; // from validators.app
   dataCenterKey: string | null;          // from validators.app
   softwareClient: string | null;         // from validators.app
+  featureSet: number | null;             // from gossip file, matched on identityPubkey
 }
 ```
 

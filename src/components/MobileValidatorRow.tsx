@@ -107,6 +107,10 @@ export default function MobileValidatorRow({
             <span className="text-gray-500">SFDP state</span>
             <span>{validator.sfdpState || "N/A"}</span>
           </div>
+          <div className="flex justify-between">
+            <span className="text-gray-500">Feature set</span>
+            <span className="font-mono">{validator.featureSet ?? "Unknown"}</span>
+          </div>
           {hasInfrastructure && (
             <>
               <div className="flex justify-between">

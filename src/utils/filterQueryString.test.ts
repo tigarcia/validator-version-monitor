@@ -9,6 +9,7 @@ const emptyFilters: FilterState = {
   selectedClients: new Set(),
   selectedAsns: new Set(),
   selectedDataCenters: new Set(),
+  selectedFeatureSets: new Set(),
   showUnstaked: false,
 };
 
@@ -32,6 +33,14 @@ describe("buildFilterQueryString", () => {
     );
     expect(qs).toContain("network=testnet");
     expect(qs).toContain("versions=2.3.6");
+  });
+
+  it("includes selected feature sets", () => {
+    const qs = buildFilterQueryString(
+      { ...emptyFilters, selectedFeatureSets: new Set(["1591744305", "Unknown"]) },
+      "mainnet"
+    );
+    expect(qs).toBe("featuresets=1591744305%2CUnknown");
   });
 
   it("keeps network=testnet when the last filter is removed", () => {

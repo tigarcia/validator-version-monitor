@@ -8,6 +8,7 @@ export interface FilterState {
   selectedClients: Set<string>;
   selectedAsns: Set<string>;
   selectedDataCenters: Set<string>;
+  selectedFeatureSets: Set<string>;
   showUnstaked: boolean;
 }
 
@@ -41,6 +42,9 @@ export function buildFilterQueryString(
       "datacenters",
       encodeURIComponent(Array.from(filters.selectedDataCenters).join(","))
     );
+  }
+  if (filters.selectedFeatureSets.size > 0) {
+    params.set("featuresets", Array.from(filters.selectedFeatureSets).join(","));
   }
   if (filters.showUnstaked) {
     params.set("unstaked", "1");
