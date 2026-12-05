@@ -37,7 +37,7 @@ jobs:
             fi
           }
           update validators.json         -um validators --output json-compact
-          update gossip.json             -um gossip --output json
+          update gossip.json             -um gossip --output json-compact
           update testnet-validators.json -ut validators --output json-compact
           update testnet-gossip.json     -ut gossip --output json-compact
           update devnet-validators.json  -ud validators --output json-compact
